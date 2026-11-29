@@ -66,6 +66,23 @@ The interface uses a monochrome control-room theme with CSS wireframe box motion
 4. Optional CLI: copy `flagsmith.example.json` to ignored `flagsmith.json` and replace the project ID and environment key with your own.
 5. Run `npm ci && npm run dev`, then visit the shown Vite URL (usually `http://localhost:5173`). If using another host, verify browser access and CORS on the Flagsmith API.
 
+## Publish with Flagsmith Cloud
+
+1. In [Flagsmith Cloud](https://app.flagsmith.com), create a project and use one environment for the public experiment. Connect a warehouse for that environment (the managed Flagsmith warehouse or your own); events are rejected without one. Experimentation is in beta, so check what your plan includes.
+2. Create the `canary_release_advisor` multivariate flag with the string value `control` and one labelled variation, `advisor`. Enable it. Create an experiment with 100% rollout, an even split, and an Occurrence metric (higher is better) on `correct_rollout_decision`. Creating the experiment starts it immediately.
+3. In your static host (`netlify.toml` configures Netlify; elsewhere use `npm run build` and publish `dist`), set:
+
+   | Variable | Value |
+   |---|---|
+   | `VITE_FLAGSMITH_ENVIRONMENT_ID` | that environment's client-side key |
+   | `VITE_FLAGSMITH_API_URL` | `https://edge.api.flagsmith.com` |
+   | `VITE_FEEDBACK_URL` | optional `https://` form link |
+
+   Leave `VITE_FLAGSMITH_EVENTS_URL`, `VITE_FLAGSMITH_EXPERIMENT_URL` and `VITE_ENABLE_LIVE_DEMO` unset. All `VITE_` values are visible to visitors, so never put a server or management token in one. They are read at build time: redeploy after changing them.
+4. Open the deployed site once, submit a decision and confirm the exposure and events arrive before sharing the link. Exclude your own test visit when reporting.
+
+The live checkout demo is hidden in production builds because static hosting does not run the checkout API.
+
 ## Verify ingestion
 
 1. In browser network tools, confirm the SDK requests flags for the visitor identity and receives either `control` or `advisor`.

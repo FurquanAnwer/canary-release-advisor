@@ -5,6 +5,8 @@ import App from './App.jsx';
 
 const sdk = vi.hoisted(() => ({ variant: 'control', trackEvent: vi.fn(), flushEvents: vi.fn(() => Promise.resolve()) }));
 vi.mock('@flagsmith/flagsmith/react', () => ({ useExperiment: () => ({ value: sdk.variant }), useFlagsmith: () => sdk }));
+const hosting = vi.hoisted(() => ({ feedback: null }));
+vi.mock('./config.js', () => ({ feedbackUrl: () => hosting.feedback, liveDemoEnabled: () => true }));
 
 beforeEach(() => {
   cleanup(); window.localStorage.clear(); window.location.hash = '';
@@ -47,5 +49,20 @@ test('incorrect primary decision still records a submission without conversion',
   fireEvent.click(screen.getByRole('button', { name: /Submit decision/i }));
   expect(sdk.trackEvent).toHaveBeenCalledWith('rollout_decision_submitted_healthy_hold');
   expect(sdk.trackEvent).not.toHaveBeenCalledWith('correct_rollout_decision');
+  vi.restoreAllMocks();
+});
+
+test('feedback link appears only after the scored decision', () => {
+  hosting.feedback = 'https://forms.example.com/feedback';
+  render(<App visitorId="feedback" />);
+  expect(screen.queryByRole('link', { name: /feedback form/i })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /Hold and inspect/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Submit decision/i }));
+  expect(screen.getByRole('link', { name: /feedback form/i }).href).toBe('https://forms.example.com/feedback');
+  fireEvent.click(screen.getByRole('button', { name: /Clear regression/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Hold and inspect/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Submit decision/i }));
+  expect(screen.queryByRole('link', { name: /feedback form/i })).toBeNull();
+  hosting.feedback = null;
   vi.restoreAllMocks();
 });

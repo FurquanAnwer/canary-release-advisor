@@ -3,6 +3,7 @@ import { useExperiment, useFlagsmith } from '@flagsmith/flagsmith/react';
 import { ACTIONS, scenarios } from './scenarios.js';
 import { CONVERSION_EVENT, SUBMISSION_EVENT, evaluateDecision, getOrAssignPrimaryScenario } from './decision.js';
 import results from './results.json';
+import { feedbackUrl, liveDemoEnabled } from './config.js';
 
 const FLAG_NAME = 'canary_release_advisor';
 
@@ -187,7 +188,7 @@ function DecisionExperience({ visitorId }) {
       <div className="loading-screen">
         <div className="loading-mark">◈</div>
         <h1>{loadingTimedOut ? 'Cannot load the experiment' : 'Connecting to the control room'}</h1>
-        <p>{loadingTimedOut ? 'Check that Flagsmith is running at localhost:8000 and reload the page.' : 'Identifying this visitor and loading a consistent variation…'}</p>
+        <p>{loadingTimedOut ? 'Check your connection and any content blocker, then reload the page.' : 'Identifying this visitor and loading a consistent variation…'}</p>
       </div>
     );
   }
@@ -199,7 +200,7 @@ function DecisionExperience({ visitorId }) {
         <div className="sidebar-label">WORKSPACE</div>
         <div className="sidebar-link sidebar-link--active"><span>▦</span> Decision lab <span className="sidebar-link__arrow">↗</span></div>
         <button className="sidebar-link" onClick={() => window.location.hash = 'results'}><span>◷</span> Results & methodology</button>
-        <button className="sidebar-link" onClick={() => window.location.hash = 'live'}><span>◉</span> Live checkout demo</button>
+        {liveDemoEnabled(import.meta.env) && <button className="sidebar-link" onClick={() => window.location.hash = 'live'}><span>◉</span> Live checkout demo</button>}
         <div className="sidebar-bottom"><div className="status-dot" /> <div><strong>EXPERIMENT VARIANT LOADED</strong><span>Flagsmith · configured environment</span></div></div>
       </aside>
 
@@ -256,9 +257,9 @@ function DecisionExperience({ visitorId }) {
           <Comparison scenario={scenario} />
           <div className={`evidence-grid ${variant === 'advisor' ? 'evidence-grid--advisor' : 'evidence-grid--control'}`} data-reveal><section className="history-panel"><div className="panel-title">DEPLOYMENT HISTORY <span>↗</span></div><div className="timeline">{scenario.history.map((item) => <div className="timeline-row" key={item.time}><span className="timeline-dot" /><div className="timeline-time">{item.time}</div><div><strong>{item.event}</strong><p>{item.detail}</p></div></div>)}</div></section>{variant === 'advisor' && <Advisor scenario={scenario} />}</div>
 
-          <section className="decision-panel" data-reveal><div className="section-title"><span>03</span> YOUR DECISION <div className="section-line" /></div><div className="decision-inner"><div className="decision-heading"><div><h2>What would you do?</h2><p>Choose the action you would take as the on-call engineer.</p></div><span className="decision-variant">{isPrimary ? 'SCORED TRIAL' : 'PRACTICE'} · {variant === 'advisor' ? 'ADVISOR VIEW' : 'METRICS VIEW'}</span></div><div className="action-grid">{ACTIONS.map((action) => <button key={action.id} type="button" disabled={Boolean(decision)} onClick={() => setChoice(action.id)} className={`action-button ${choice === action.id ? 'action-button--selected' : ''} ${decision?.action === action.id ? 'action-button--submitted' : ''}`}><span>{action.icon}</span><strong>{action.label}</strong><small>{choice === action.id ? 'Selected' : 'Select action'}</small></button>)}</div><div className="decision-footer"><span>One submission per scenario · Only the assigned trial sends experiment events</span><button className="submit-button" disabled={!choice || Boolean(decision)} onClick={submitDecision}>{decision ? 'Decision submitted' : 'Submit decision'} <span>→</span></button></div>{decision && <div className={`result-box ${decision.correct ? 'result-box--correct' : 'result-box--wrong'}`} role="status"><div><strong>{decision.correct ? 'Good call.' : 'The stronger call was different.'}</strong><span>{(decision.elapsedMs / 1000).toFixed(1)}s to decide</span></div><p>{scenario.explanation}</p></div>}</div></section>
+          <section className="decision-panel" data-reveal><div className="section-title"><span>03</span> YOUR DECISION <div className="section-line" /></div><div className="decision-inner"><div className="decision-heading"><div><h2>What would you do?</h2><p>Choose the action you would take as the on-call engineer.</p></div><span className="decision-variant">{isPrimary ? 'SCORED TRIAL' : 'PRACTICE'} · {variant === 'advisor' ? 'ADVISOR VIEW' : 'METRICS VIEW'}</span></div><div className="action-grid">{ACTIONS.map((action) => <button key={action.id} type="button" disabled={Boolean(decision)} onClick={() => setChoice(action.id)} className={`action-button ${choice === action.id ? 'action-button--selected' : ''} ${decision?.action === action.id ? 'action-button--submitted' : ''}`}><span>{action.icon}</span><strong>{action.label}</strong><small>{choice === action.id ? 'Selected' : 'Select action'}</small></button>)}</div><div className="decision-footer"><span>One submission per scenario · Only the assigned trial sends experiment events</span><button className="submit-button" disabled={!choice || Boolean(decision)} onClick={submitDecision}>{decision ? 'Decision submitted' : 'Submit decision'} <span>→</span></button></div>{decision && <div className={`result-box ${decision.correct ? 'result-box--correct' : 'result-box--wrong'}`} role="status"><div><strong>{decision.correct ? 'Good call.' : 'The stronger call was different.'}</strong><span>{(decision.elapsedMs / 1000).toFixed(1)}s to decide</span></div><p>{scenario.explanation}</p>{isPrimary && feedbackUrl(import.meta.env) && <p><a href={feedbackUrl(import.meta.env)} target="_blank" rel="noreferrer">Tell us why you made this call (short feedback form) ↗</a></p>}</div>}</div></section>
 
-          <section className="session-panel" data-reveal><div className="section-title"><span>04</span> LOCAL SESSION DATA <div className="section-line" /></div><div className="session-table"><div className="session-table__head"><span>SCENARIO</span><span>YOUR CHOICE</span><span>RESULT</span><span>TIME</span></div>{scenarios.map((item) => { const row = decisions[item.id]; return <div className="session-table__row" key={item.id}><strong>{item.label} {item.id === primaryId ? '· scored' : '· practice'}</strong><span>{row ? ACTIONS.find((action) => action.id === row.action)?.label : '—'}</span><span className={row ? (row.correct ? 'text-good' : 'text-bad') : ''}>{row ? (row.correct ? 'Correct' : 'Incorrect') : 'Pending'}</span><span>{row ? `${(row.elapsedMs / 1000).toFixed(1)}s` : '—'}</span></div>; })}</div><p className="session-note">Prepared scenarios and local session data are for this demo. Only the first assigned scenario contributes to the experiment.</p></section>
+          <section className="session-panel" data-reveal><div className="section-title"><span>04</span> LOCAL SESSION DATA <div className="section-line" /></div><div className="session-table"><div className="session-table__head"><span>SCENARIO</span><span>YOUR CHOICE</span><span>RESULT</span><span>TIME</span></div>{scenarios.map((item) => { const row = decisions[item.id]; return <div className="session-table__row" key={item.id}><strong>{item.label} {item.id === primaryId ? '· scored' : '· practice'}</strong><span>{row ? ACTIONS.find((action) => action.id === row.action)?.label : '—'}</span><span className={row ? (row.correct ? 'text-good' : 'text-bad') : ''}>{row ? (row.correct ? 'Correct' : 'Incorrect') : 'Pending'}</span><span>{row ? `${(row.elapsedMs / 1000).toFixed(1)}s` : '—'}</span></div>; })}</div><p className="session-note">Prepared scenarios and local session data are for this demo. Only the first assigned scenario contributes to the experiment. For that trial, your choice, whether it was correct and the time taken are sent to Flagsmith under a random browser ID.</p></section>
           <footer className="footer"><span>CANARY CONTROL ROOM</span><span>Built for thoughtful release decisions · Scenario rules, not a live model</span></footer>
         </div>
       </main>
@@ -266,9 +267,14 @@ function DecisionExperience({ visitorId }) {
   );
 }
 
+function pageFromHash() {
+  if (window.location.hash === '#results') return 'results';
+  return window.location.hash === '#live' && liveDemoEnabled(import.meta.env) ? 'live' : 'trial';
+}
+
 export default function App({ visitorId }) {
-  const [page, setPage] = useState(() => window.location.hash === '#results' ? 'results' : window.location.hash === '#live' ? 'live' : 'trial');
-  useEffect(() => { const update = () => setPage(window.location.hash === '#results' ? 'results' : window.location.hash === '#live' ? 'live' : 'trial'); window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
+  const [page, setPage] = useState(pageFromHash);
+  useEffect(() => { const update = () => setPage(pageFromHash()); window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update); }, []);
   return page === 'results' ? <ResultsPage /> : page === 'live' ? <LivePage /> : <DecisionExperience visitorId={visitorId} />;
 }
 
@@ -323,10 +329,10 @@ function ResultsPage() {
   const experimentUrl = import.meta.env.VITE_FLAGSMITH_EXPERIMENT_URL;
   const rate = (numerator, denominator) => denominator > 0 ? `${(100 * numerator / denominator).toFixed(1)}%` : 'awaiting data';
   const cohort = (name, row) => <article key={name}><strong>{name}</strong><p>Exposed: {row?.exposed ?? 'awaiting verified data'}</p><p>Submitted: {row?.submitted ?? 'awaiting verified data'}</p><p>Correct: {row?.correct ?? 'awaiting verified data'}</p><p>Completion: {rate(row?.submitted, row?.exposed)}</p><p>Accuracy: {rate(row?.correct, row?.submitted)}</p><p>Conversion per exposure: {rate(row?.correct, row?.exposed)}</p><p>Median decision time: {row?.medianSeconds != null ? `${row.medianSeconds}s` : 'awaiting data'}</p></article>;
-  return <main className="results-page"><a href="#">← Decision lab</a> · <a href="#live">Live checkout demo →</a><div className="eyebrow">EXPERIMENT · METHODOLOGY</div><h1>Does evidence improve rollout judgment?</h1>
+  return <main className="results-page"><a href="#">← Decision lab</a>{liveDemoEnabled(import.meta.env) && <> · <a href="#live">Live checkout demo →</a></>}<div className="eyebrow">EXPERIMENT · METHODOLOGY</div><h1>Does evidence improve rollout judgment?</h1>
     <p>The advisor cohort sees a prepared, rule-based evidence summary. The control cohort sees the same metrics, guardrails and deployment history. The hypothesis is that evidence summaries improve the proportion of correct first decisions on a randomly assigned scenario.</p>
     <h2>Results</h2><div className="results-grid">{cohort('Control', results.control)}{cohort('Advisor', results.advisor)}</div>
-    <p>Data source: {results.source || 'Flagsmith Experimentation · awaiting verified export'}. As of: {results.asOf || 'not yet recorded'}. Traffic: {results.traffic || 'not yet documented'}; no human or simulated result is claimed until it is measured. {experimentUrl ? <a href={experimentUrl} target="_blank" rel="noreferrer">Open this instance’s Flagsmith experiment ↗</a> : 'Configure VITE_FLAGSMITH_EXPERIMENT_URL for a link to your instance.'}</p>
+    <p>Data source: {results.source || 'Flagsmith Experimentation · awaiting verified export'}. As of: {results.asOf || 'not yet recorded'}. Traffic: {results.traffic || 'not yet documented'}; no human or simulated result is claimed until it is measured. {experimentUrl ? <a href={experimentUrl} target="_blank" rel="noreferrer">Open this instance’s Flagsmith experiment ↗</a> : null}</p>
     <h2>Before claiming a winner</h2><ol><li>Check that both variants have exposures and that the conversion event arrives from the same visitor identities.</li><li>Check submitted decisions, accuracy and completion for both groups; report the size and origin of each cohort.</li><li>Refresh Flagsmith results, note the As of timestamp, and inspect sample ratio mismatch or excluded identities. A small sample remains inconclusive.</li></ol>
     <h2>Measurement</h2><ul><li>One stable browser identity receives one persistent random scenario and one Flagsmith variant.</li><li>Primary accuracy = unique correct primary submissions / unique primary submissions; report completion = submissions / exposed visitors separately.</li><li>Flagsmith events: correct_rollout_decision, rollout_decision_submitted, rollout_decision_submitted_&lt;scenario&gt;_&lt;choice&gt;, and rollout_decision_seconds (numeric seconds). Practice never emits these events.</li><li>Decision time starts when a scenario first appears in the current page session. Refreshing resets its timer, so interpret duration cautiously.</li></ul>
     <h2>Limitations</h2><p>Prepared scenarios are deterministic and cannot prove impact on real production incidents. Browser storage can be cleared, identities may repeat across devices, exposure without submission affects completion, and visitors are not blinded to the extra panel. Results require a meaningful sample and must distinguish human visitors from any simulated traffic.</p>
